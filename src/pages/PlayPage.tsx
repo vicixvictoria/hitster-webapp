@@ -143,7 +143,7 @@ export default function PlayPage() {
       {status === 'playing' && !revealed && (
         <div className="card reveal-card">
           <p className="reveal-emoji">🎵</p>
-          <p>Der Song läuft! Ratet gemeinsam Jahr, Titel und Interpret.</p>
+          <p>Der Song läuft! Ratet gemeinsam Jahr, Titel oder Interpret.</p>
           <button onClick={() => setRevealed(true)}>Song auflösen</button>
         </div>
       )}
@@ -151,6 +151,7 @@ export default function PlayPage() {
       {status === 'playing' && revealed && (
         <div className="now-playing">
           {trackInfo?.image && <img src={trackInfo.image} alt="" className="album-art" />}
+          {dbEntry?.year != null && <p className="song-year">{dbEntry.year}</p>}
           <p className="song-title">{trackInfo?.name ?? dbEntry?.title ?? '…'}</p>
           <p className="song-artist">{trackInfo?.artists ?? dbEntry?.artist}</p>
           <p className="song-time">ab {formatSeconds(startSeconds)}</p>

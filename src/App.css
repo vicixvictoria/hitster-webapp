@@ -133,6 +133,14 @@
   margin-bottom: 8px;
 }
 
+.song-year {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+  margin: 4px 0 6px;
+}
+
 .song-title {
   font-size: 20px;
   font-weight: 600;
@@ -214,6 +222,12 @@
 .song-table td {
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
+}
+
+.year-input {
+  width: 64px;
+  padding: 4px 6px;
+  margin: 0;
 }
 
 .delete-btn {

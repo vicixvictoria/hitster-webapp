@@ -8,6 +8,14 @@ export function parseSpotifyTrackId(input: string): string | null {
   return null;
 }
 
+/** Leer → undefined (kein Jahr), gültiges Jahr → Zahl, alles andere → null (ungültig). */
+export function parseYear(input: string): number | null | undefined {
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+  const n = Number(trimmed);
+  return Number.isInteger(n) && n >= 1000 && n <= 2100 ? n : null;
+}
+
 export function parseTimeToSeconds(input: string): number | null {
   const trimmed = input.trim();
   if (!trimmed) return 0;

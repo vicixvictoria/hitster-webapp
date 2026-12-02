@@ -33,7 +33,7 @@ Der Ton kommt **immer aus diesem Handy** – also über den Handylautsprecher od
 Unter **`/admin`** (gleiches Passwort) wird die Songliste gepflegt:
 
 - **Einzeln:** Titel, Künstler, Spotify-Link und Startzeit (`M:SS`) eintragen und **„Hinzufügen"**.
-- **Auf einmal:** **„CSV-Vorlage herunterladen"**, ausfüllen (Spalten `title, artist, spotifyUrl, startTime`) und **„CSV importieren"**.
+- **Auf einmal:** **„CSV-Vorlage herunterladen"**, ausfüllen (Spalten `title, artist, spotifyUrl, startTime, year` – `year` ist optional und wird auf der Auflösungskarte nur angezeigt, wenn es eingetragen ist) und **„CSV importieren"**.
 - Zwischenstand sichern mit **„CSV exportieren"**.
 
 Wenn die Liste passt: **„Als songs.json exportieren"** und die Datei nach `src/data/songs.json` legen (vorhandene ersetzen). Nur diese Datei zählt beim Scannen – die Eingaben auf `/admin` liegen sonst nur im Browser-Speicher.

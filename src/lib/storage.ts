@@ -4,6 +4,7 @@ export interface Song {
   artist: string;
   trackId: string;
   startSeconds: number;
+  year?: number;
 }
 
 const KEY = 'hitster_songs';

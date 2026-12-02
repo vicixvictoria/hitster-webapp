@@ -5,6 +5,8 @@ export interface SongDbEntry {
   startSeconds: number;
   title: string;
   artist: string;
+  /** Erscheinungsjahr – optional; ohne Jahr wird auf der Auflösungskarte nichts angezeigt. */
+  year?: number;
 }
 
 const songs = songsData as SongDbEntry[];
