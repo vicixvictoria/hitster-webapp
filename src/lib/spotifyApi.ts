@@ -81,6 +81,42 @@ export async function playTrackAt(deviceId: string, trackId: string, positionMs:
   }
 }
 
+async function seekTo(deviceId: string, positionMs: number): Promise<void> {
+  const res = await apiFetch(`/me/player/seek?position_ms=${positionMs}&device_id=${encodeURIComponent(deviceId)}`, {
+    method: 'PUT',
+  });
+  if (!res.ok) throw new Error(`Spulen fehlgeschlagen (${await readSpotifyError(res)}).`);
+}
+
+interface PlaybackState {
+  progress_ms: number | null;
+  item: { id: string; linked_from?: { id: string } } | null;
+}
+
+/**
+ * Absicherung für die Startzeit: Spotify übergeht `position_ms` beim Starten manchmal und
+ * beginnt bei 0:00. Deshalb warten, bis der Song geladen ist, selbst zur Startzeit spulen
+ * und kontrollieren, ob die Position wirklich angekommen ist.
+ */
+export async function ensureStartPosition(deviceId: string, trackId: string, positionMs: number): Promise<void> {
+  if (positionMs <= 0) return;
+  let seeks = 0;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await new Promise((r) => setTimeout(r, 700));
+    const res = await apiFetch('/me/player');
+    if (res.status !== 200) continue;
+    const state = (await res.json()) as PlaybackState;
+    // Noch der vorherige Song (oder gar keiner)? Dann würde das Spulen ins Leere gehen.
+    if (state.item?.id !== trackId && state.item?.linked_from?.id !== trackId) continue;
+    if (seeks > 0 && (state.progress_ms ?? 0) >= positionMs - 2000) return;
+    if (seeks >= 3) return;
+    await seekTo(deviceId, positionMs);
+    seeks++;
+  }
+  // Song in der Abfrage nie erkannt (Spotify meldet teils eine andere Track-ID): einmal trotzdem spulen.
+  if (seeks === 0) await seekTo(deviceId, positionMs);
+}
+
 export interface TrackInfo {
   name: string;
   artists: string;

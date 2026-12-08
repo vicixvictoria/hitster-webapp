@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isLoggedIn, startLogin } from '../lib/spotifyAuth';
-import { getDevices, getTrackInfo, playTrackAt, type TrackInfo } from '../lib/spotifyApi';
+import { ensureStartPosition, getDevices, getTrackInfo, playTrackAt, type TrackInfo } from '../lib/spotifyApi';
 import { formatSeconds } from '../lib/songUtils';
 import { lookupSong } from '../lib/songDb';
 
@@ -59,6 +59,8 @@ export default function PlayPage() {
           await playTrackAt(deviceId, currentTrackId, startSeconds * 1000);
           localStorage.setItem(LS_PHONE, deviceId);
           setStatus('playing');
+          // Läuft im Hintergrund; ein Fehler hier soll die Wiedergabe nicht stören.
+          ensureStartPosition(deviceId, currentTrackId, startSeconds * 1000).catch(() => {});
           getTrackInfo(currentTrackId).then(setTrackInfo).catch(() => {});
         };
 
