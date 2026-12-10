@@ -40,6 +40,67 @@
   clip-path: url(#heart-clip);
 }
 
+.circle-photos {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.circle-photo {
+  position: absolute;
+  width: min(26vw, 14vh);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.18);
+  translate: -50% 0; /* left = Mitte des Kreises */
+}
+
+/* Handy: Reihen über und unter der Karte */
+.circle-photo:nth-child(1) { top: 2%; left: 18%; }
+.circle-photo:nth-child(2) { top: 3.5%; left: 50%; }
+.circle-photo:nth-child(3) { top: 2%; left: 82%; }
+.circle-photo:nth-child(4) { top: 17.5%; left: 32%; }
+.circle-photo:nth-child(5) { top: 18%; left: 68%; }
+.circle-photo:nth-child(6) { top: 69%; left: 24%; }
+.circle-photo:nth-child(7) { top: 70%; left: 72%; }
+.circle-photo:nth-child(8) { top: 84%; left: 36%; }
+.circle-photo:nth-child(9) { top: 85%; left: 82%; }
+
+@media (max-width: 799px) {
+  .circle-photos.scanning {
+    display: none;
+  }
+}
+
+/* Niedrige Handy-Displays: kleinere Kreise, damit die Karte keine Gesichter verdeckt */
+@media (max-width: 799px) and (max-height: 760px) {
+  .circle-photo { width: min(24vw, 12vh); }
+  .circle-photo:nth-child(-n + 3) { top: 1%; }
+  .circle-photo:nth-child(4),
+  .circle-photo:nth-child(5) { top: 13.5%; }
+  .circle-photo:nth-child(6),
+  .circle-photo:nth-child(7) { top: 75%; }
+  .circle-photo:nth-child(8),
+  .circle-photo:nth-child(9) { top: 87.5%; }
+}
+
+/* Tablet quer / Laptop: links und rechts neben der Karte */
+@media (min-width: 800px) {
+  .circle-photo { width: min(14vw, 19vh, 180px); }
+  .circle-photo:nth-child(1) { top: 2%; left: 9%; }
+  .circle-photo:nth-child(2) { top: 5%; left: 89%; }
+  .circle-photo:nth-child(3) { top: 21%; left: 16%; }
+  .circle-photo:nth-child(4) { top: 28%; left: 82%; }
+  .circle-photo:nth-child(5) { top: 40%; left: 8%; }
+  .circle-photo:nth-child(6) { top: 51%; left: 91%; }
+  .circle-photo:nth-child(7) { top: 59%; left: 16%; }
+  .circle-photo:nth-child(8) { top: 74%; left: 83%; }
+  .circle-photo:nth-child(9) { top: 78%; left: 9%; }
+}
+
 .card {
   background: var(--card-bg);
   border: 1px solid var(--border);
@@ -87,6 +148,10 @@
   font-size: 14px;
 }
 
+.edition-switch {
+  font-size: 14px;
+}
+
 .device-list {
   list-style: none;
   padding: 0;
@@ -105,6 +170,14 @@
   max-width: 340px;
   align-items: center;
   text-align: center;
+}
+
+.reveal-card button {
+  width: 100%;
+}
+
+.pause-button {
+  background: var(--accent-2);
 }
 
 .reveal-emoji {

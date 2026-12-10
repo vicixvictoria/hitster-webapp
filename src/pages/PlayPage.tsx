@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isLoggedIn, startLogin } from '../lib/spotifyAuth';
-import { ensureStartPosition, getDevices, getTrackInfo, playTrackAt, type TrackInfo } from '../lib/spotifyApi';
+import {
+  ensureStartPosition,
+  getDevices,
+  getTrackInfo,
+  pausePlayback,
+  playTrackAt,
+  resumePlayback,
+  type TrackInfo,
+} from '../lib/spotifyApi';
 import { formatSeconds } from '../lib/songUtils';
 import { lookupSong } from '../lib/songDb';
+import { useEdition } from '../lib/edition';
 
 type Status = 'idle' | 'loading' | 'playing' | 'no-phone' | 'error';
 
@@ -22,6 +31,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function PlayPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { edition } = useEdition();
   const trackId = params.get('t');
   const dbEntry = trackId ? lookupSong(trackId) : undefined;
   const fallbackSeconds = params.get('s');
@@ -33,6 +43,10 @@ export default function PlayPage() {
   const [error, setError] = useState<string | null>(null);
   const [trackInfo, setTrackInfo] = useState<TrackInfo | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [pauseBusy, setPauseBusy] = useState(false);
+  const [pauseError, setPauseError] = useState<string | null>(null);
+  const pausedAtMs = useRef<number | null>(null);
 
   // Immer nur dieses Handy als Wiedergabegerät – nie einen anderen
   // Spotify-Lautsprecher (Echo Dot o.ä.).
@@ -40,6 +54,8 @@ export default function PlayPage() {
     async (currentTrackId: string) => {
       setStatus('loading');
       setError(null);
+      setPaused(false);
+      setPauseError(null);
       try {
         const findPhone = async () => {
           const devices = await getDevices();
@@ -104,6 +120,31 @@ export default function PlayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, trackId]);
 
+  // Pause direkt aus der App, damit niemand Spotify öffnen muss und dort den Song sieht.
+  async function togglePause(currentTrackId: string) {
+    const deviceId = localStorage.getItem(LS_PHONE);
+    if (!deviceId) return;
+    setPauseBusy(true);
+    setPauseError(null);
+    try {
+      if (paused) {
+        await resumePlayback(deviceId, currentTrackId, pausedAtMs.current ?? startSeconds * 1000);
+      } else {
+        pausedAtMs.current = await pausePlayback(deviceId);
+      }
+      setPaused(!paused);
+    } catch (e) {
+      setPauseError(
+        (e as Error).message === 'NOT_LOGGED_IN'
+          ? 'Anmeldung abgelaufen. Bitte neu laden und erneut mit Spotify anmelden.'
+          : `${paused ? 'Fortsetzen' : 'Pausieren'} hat nicht geklappt. Bitte nochmal versuchen. ` +
+              'Falls es weiter nicht geht, kurz die Spotify-App öffnen – Achtung, dort ist der Song zu sehen.',
+      );
+    } finally {
+      setPauseBusy(false);
+    }
+  }
+
   if (!trackId) {
     return (
       <div className="centered-page">
@@ -119,7 +160,7 @@ export default function PlayPage() {
     return (
       <div className="centered-page">
         <div className="card">
-          <h1>Hitster Hochzeits-Edition</h1>
+          <h1>{edition.title}</h1>
           <p>Bitte mit Spotify anmelden, um den Song abzuspielen.</p>
           <button onClick={() => startLogin(`/p${window.location.search}`)}>Mit Spotify anmelden</button>
         </div>
@@ -127,9 +168,18 @@ export default function PlayPage() {
     );
   }
 
+  const pauseControls = edition.canPause && (
+    <>
+      <button className="pause-button" onClick={() => togglePause(trackId)} disabled={pauseBusy}>
+        {paused ? 'Weiterspielen' : 'Pause'}
+      </button>
+      {pauseError && <p className="error">{pauseError}</p>}
+    </>
+  );
+
   return (
     <div className="centered-page">
-      <h1>Hitster Hochzeits-Edition</h1>
+      <h1>{edition.title}</h1>
 
       {(status === 'idle' || status === 'loading') && <p>Song wird gestartet…</p>}
 
@@ -144,8 +194,11 @@ export default function PlayPage() {
 
       {status === 'playing' && !revealed && (
         <div className="card reveal-card">
-          <p className="reveal-emoji">🎵</p>
-          <p>Der Song läuft! Ratet gemeinsam Jahr, Titel oder Interpret.</p>
+          <p className="reveal-emoji">{paused ? '⏸️' : '🎵'}</p>
+          <p>
+            {paused ? 'Der Song ist pausiert.' : 'Der Song läuft!'} Ratet gemeinsam Jahr, Titel oder Interpret.
+          </p>
+          {pauseControls}
           <button onClick={() => setRevealed(true)}>Song auflösen</button>
         </div>
       )}
@@ -158,6 +211,7 @@ export default function PlayPage() {
           <p className="song-artist">{trackInfo?.artists ?? dbEntry?.artist}</p>
           <p className="song-time">ab {formatSeconds(startSeconds)}</p>
           {noDbEntry && <p className="hint">Kein Zeitpunkt hinterlegt – Song startet von vorne.</p>}
+          {pauseControls}
         </div>
       )}
 

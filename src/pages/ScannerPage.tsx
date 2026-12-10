@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { isLoggedIn, startLogin } from '../lib/spotifyAuth';
 import { parseSpotifyTrackId } from '../lib/songUtils';
-import HeartPhotos from '../components/HeartPhotos';
+import { useEdition } from '../lib/edition';
+import EditionPhotos from '../components/EditionPhotos';
 
 const READER_ID = 'qr-reader';
 
 export default function ScannerPage() {
+  const { edition, leaveEdition } = useEdition();
   const [loggedIn] = useState(isLoggedIn());
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,13 +65,16 @@ export default function ScannerPage() {
   if (!loggedIn) {
     return (
       <>
-        <HeartPhotos />
+        <EditionPhotos />
         <div className="centered-page">
           <div className="card">
-            <h1>Ingird's und Erich's</h1>
-            <h1>Hitster Hochzeits-Edition</h1>
+            {edition.id === 'wedding' && <h1>Ingird's und Erich's</h1>}
+            <h1>{edition.title}</h1>
             <p>Zum Scannen und Abspielen bitte mit eurem Spotify-Premium-Account anmelden.</p>
             <button onClick={() => startLogin('/')}>Mit Spotify anmelden</button>
+            <button className="link-button" onClick={leaveEdition}>
+              Andere Edition wählen
+            </button>
           </div>
         </div>
       </>
@@ -78,9 +83,9 @@ export default function ScannerPage() {
 
   return (
     <>
-      <HeartPhotos />
+      <EditionPhotos scanning={scanning} />
       <div className="centered-page">
-        <h1>Hitster Hochzeits-Edition</h1>
+        <h1>{edition.title}</h1>
         <p>Scanne den QR-Code auf der Karte.</p>
         <div id={READER_ID} className="qr-reader" />
         {!scanning && <button onClick={startScanning}>Scanner starten</button>}
@@ -88,6 +93,9 @@ export default function ScannerPage() {
         <p className="admin-link">
           <a href="/admin">Song-Verwaltung (nur für Admins)</a>
         </p>
+        <button className="link-button edition-switch" onClick={leaveEdition}>
+          Andere Edition wählen
+        </button>
       </div>
     </>
   );

@@ -89,32 +89,80 @@ async function seekTo(deviceId: string, positionMs: number): Promise<void> {
 }
 
 interface PlaybackState {
+  is_playing: boolean;
   progress_ms: number | null;
   item: { id: string; linked_from?: { id: string } } | null;
 }
 
+async function getPlaybackState(): Promise<PlaybackState | null> {
+  const res = await apiFetch('/me/player');
+  return res.status === 200 ? ((await res.json()) as PlaybackState) : null;
+}
+
+async function setPlaying(deviceId: string, playing: boolean): Promise<void> {
+  const res = await apiFetch(`/me/player/${playing ? 'play' : 'pause'}?device_id=${encodeURIComponent(deviceId)}`, {
+    method: 'PUT',
+  });
+  if (res.ok) return;
+  // Spotify antwortet mit 403, wenn der Song schon pausiert ist bzw. schon läuft – das ist kein Fehler.
+  if (res.status === 403 && (await getPlaybackState())?.is_playing === playing) return;
+  throw new Error(await readSpotifyError(res));
+}
+
+/** Pausiert und liefert die Position in ms (null, wenn Spotify sie nicht meldet). */
+export async function pausePlayback(deviceId: string): Promise<number | null> {
+  await setPlaying(deviceId, false);
+  const state = await getPlaybackState().catch(() => null);
+  return state?.progress_ms ?? null;
+}
+
+/**
+ * Setzt an der pausierten Stelle fort. Hat Spotify die Wiedergabe inzwischen vergessen (längere
+ * Pause), wird der Song an der gemerkten Position neu gestartet.
+ */
+export async function resumePlayback(deviceId: string, trackId: string, positionMs: number): Promise<void> {
+  try {
+    await setPlaying(deviceId, true);
+  } catch (e) {
+    if ((e as Error).message === 'NOT_LOGGED_IN') throw e;
+    await playTrackAt(deviceId, trackId, positionMs);
+  }
+}
+
 /**
  * Absicherung für die Startzeit: Spotify übergeht `position_ms` beim Starten manchmal und
- * beginnt bei 0:00. Deshalb warten, bis der Song geladen ist, selbst zur Startzeit spulen
- * und kontrollieren, ob die Position wirklich angekommen ist.
+ * beginnt bei 0:00. Deshalb direkt nach dem Start selbst zur Startzeit spulen (damit der
+ * Anfang möglichst nicht zu hören ist) und ein paar Sekunden lang kontrollieren, ob die
+ * Position wirklich angekommen ist – ein sehr früher Spulbefehl kann auch verloren gehen.
  */
 export async function ensureStartPosition(deviceId: string, trackId: string, positionMs: number): Promise<void> {
   if (positionMs <= 0) return;
+  const startedAt = Date.now();
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let seeks = 0;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    await new Promise((r) => setTimeout(r, 700));
+  const seek = async () => {
+    seeks++;
+    // Kann scheitern, solange das Handy den Song noch lädt – dann greift die Kontrolle unten.
+    await seekTo(deviceId, positionMs).catch(() => {});
+  };
+
+  await seek();
+  let pause = 250;
+  while (Date.now() - startedAt < 5000 && seeks < 5) {
+    await sleep(pause);
+    pause = 250;
     const res = await apiFetch('/me/player');
     if (res.status !== 200) continue;
     const state = (await res.json()) as PlaybackState;
-    // Noch der vorherige Song (oder gar keiner)? Dann würde das Spulen ins Leere gehen.
-    if (state.item?.id !== trackId && state.item?.linked_from?.id !== trackId) continue;
-    if (seeks > 0 && (state.progress_ms ?? 0) >= positionMs - 2000) return;
-    if (seeks >= 3) return;
-    await seekTo(deviceId, positionMs);
-    seeks++;
+    const isThisSong = state.item?.id === trackId || state.item?.linked_from?.id === trackId;
+    // In den ersten 2 s kann noch der vorherige Song gemeldet werden. Danach läuft sicher der neue,
+    // auch wenn Spotify dafür eine andere Track-ID meldet.
+    if (!isThisSong && Date.now() - startedAt < 2000) continue;
+    if ((state.progress_ms ?? 0) < positionMs - 2000) {
+      await seek();
+      pause = 800; // dem Handy Zeit geben, bevor wieder geprüft wird
+    }
   }
-  // Song in der Abfrage nie erkannt (Spotify meldet teils eine andere Track-ID): einmal trotzdem spulen.
-  if (seeks === 0) await seekTo(deviceId, positionMs);
 }
 
 export interface TrackInfo {

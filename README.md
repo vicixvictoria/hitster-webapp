@@ -1,4 +1,4 @@
-# Hitster Hochzeits-Edition
+# Hitster Hochzeits- & Family-Edition
 
 Karte scannen → der Song startet auf Spotify genau an der richtigen Sekunde, auf dem Handy, das gerade eingeloggt ist.
 
@@ -7,14 +7,16 @@ Karte scannen → der Song startet auf Spotify genau an der richtigen Sekunde, a
 - Eure gedruckten QR-Codes enthalten den normalen Spotify-Link (`open.spotify.com/track/...`) und bleiben unverändert.
 - Pro Song ist eine Startzeit hinterlegt (z. B. `0:45`). Beim Scannen liest die App die Track-ID aus dem Link, schlägt die Startzeit nach und spielt den Song ab dort ab.
 - Abgespielt wird über den Spotify-Account, mit dem ihr in der App angemeldet seid (**Premium nötig**).
-- Eine einfache Passwortabfrage hält Unbeteiligte von der Seite fern.
+- Auf der Startseite wählt man zwischen **Hochzeits-Edition** und **Family-Edition**. Jede hat ihr eigenes Passwort (`VITE_APP_PASSWORD` bzw. `VITE_FAMILY_PASSWORD`) und eigene Fotos; die Songs sind gleich.
+- Die **Family-Edition** hat zusätzlich einen **Pause-Button** beim laufenden Song (für die Bingo-Variante), damit man zum Pausieren nicht Spotify öffnen muss und dort den Song sieht.
+- Die Passwortabfrage hält Unbeteiligte von der Seite fern.
 
 ## Am Hochzeitstag
 
 Auf dem Handy, das die Musik abspielen soll:
 
 1. Die Adresse der App im Browser öffnen.
-2. **Passwort** eingeben.
+2. **Edition wählen** und das passende **Passwort** eingeben.
 3. **„Mit Spotify anmelden"** – einmalig mit dem Premium-Account einloggen.
 4. Die **Spotify-App auf diesem Handy kurz öffnen** (irgendeinen Song antippen, dann pausieren), damit das Handy als Wiedergabegerät aktiv ist. Dann zurück in den Browser.
 5. **„Scanner starten"** tippen und die Karte vor die Kamera halten – der Song startet automatisch am richtigen Punkt.
@@ -30,7 +32,7 @@ Der Ton kommt **immer aus diesem Handy** – also über den Handylautsprecher od
 
 ## Songs & Startzeiten verwalten
 
-Unter **`/admin`** (gleiches Passwort) wird die Songliste gepflegt:
+Unter **`/admin`** (Passwort einer der beiden Editionen) wird die Songliste gepflegt:
 
 - **Einzeln:** Titel, Künstler, Spotify-Link und Startzeit (`M:SS`) eintragen und **„Hinzufügen"**.
 - **Auf einmal:** **„CSV-Vorlage herunterladen"**, ausfüllen (Spalten `title, artist, spotifyUrl, startTime, year` – `year` ist optional und wird auf der Auflösungskarte nur angezeigt, wenn es eingetragen ist) und **„CSV importieren"**.
