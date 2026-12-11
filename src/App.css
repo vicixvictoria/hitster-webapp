@@ -58,16 +58,16 @@
   translate: -50% 0; /* left = Mitte des Kreises */
 }
 
-/* Handy: Reihen über und unter der Karte */
+/* Handy: Reihen über und unter der Karte. Unten rechts bleibt frei für das Netlify-Logo. */
 .circle-photo:nth-child(1) { top: 2%; left: 18%; }
 .circle-photo:nth-child(2) { top: 3.5%; left: 50%; }
 .circle-photo:nth-child(3) { top: 2%; left: 82%; }
 .circle-photo:nth-child(4) { top: 17.5%; left: 32%; }
 .circle-photo:nth-child(5) { top: 18%; left: 68%; }
-.circle-photo:nth-child(6) { top: 69%; left: 24%; }
-.circle-photo:nth-child(7) { top: 70%; left: 72%; }
-.circle-photo:nth-child(8) { top: 84%; left: 36%; }
-.circle-photo:nth-child(9) { top: 85%; left: 82%; }
+.circle-photo:nth-child(6) { top: 69%; left: 18%; }
+.circle-photo:nth-child(7) { top: 70.5%; left: 50%; }
+.circle-photo:nth-child(8) { top: 69%; left: 82%; }
+.circle-photo:nth-child(9) { top: 84%; left: 30%; }
 
 @media (max-width: 799px) {
   .circle-photos.scanning {
@@ -80,11 +80,11 @@
   .circle-photo { width: min(24vw, 12vh); }
   .circle-photo:nth-child(-n + 3) { top: 1%; }
   .circle-photo:nth-child(4),
-  .circle-photo:nth-child(5) { top: 13.5%; }
+  .circle-photo:nth-child(5) { top: 12%; }
   .circle-photo:nth-child(6),
-  .circle-photo:nth-child(7) { top: 75%; }
-  .circle-photo:nth-child(8),
-  .circle-photo:nth-child(9) { top: 87.5%; }
+  .circle-photo:nth-child(8) { top: 74%; }
+  .circle-photo:nth-child(7) { top: 75.5%; }
+  .circle-photo:nth-child(9) { top: 87%; }
 }
 
 /* Tablet quer / Laptop: links und rechts neben der Karte */
@@ -97,7 +97,7 @@
   .circle-photo:nth-child(5) { top: 40%; left: 8%; }
   .circle-photo:nth-child(6) { top: 51%; left: 91%; }
   .circle-photo:nth-child(7) { top: 59%; left: 16%; }
-  .circle-photo:nth-child(8) { top: 74%; left: 83%; }
+  .circle-photo:nth-child(8) { top: 68%; left: 83%; }
   .circle-photo:nth-child(9) { top: 78%; left: 9%; }
 }
 

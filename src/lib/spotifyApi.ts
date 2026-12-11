@@ -65,12 +65,12 @@ export async function getDevices(): Promise<SpotifyDevice[]> {
   return (data.devices ?? []) as SpotifyDevice[];
 }
 
-export async function playTrackAt(deviceId: string, trackId: string, positionMs: number): Promise<void> {
+async function startPlayback(deviceId: string, uris: string[], positionMs: number): Promise<void> {
   const res = await apiFetch(`/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      uris: [`spotify:track:${trackId}`],
+      uris,
       position_ms: positionMs,
     }),
   });
@@ -81,6 +81,10 @@ export async function playTrackAt(deviceId: string, trackId: string, positionMs:
   }
 }
 
+export function playTrackAt(deviceId: string, trackId: string, positionMs: number): Promise<void> {
+  return startPlayback(deviceId, [`spotify:track:${trackId}`], positionMs);
+}
+
 async function seekTo(deviceId: string, positionMs: number): Promise<void> {
   const res = await apiFetch(`/me/player/seek?position_ms=${positionMs}&device_id=${encodeURIComponent(deviceId)}`, {
     method: 'PUT',
@@ -89,7 +93,6 @@ async function seekTo(deviceId: string, positionMs: number): Promise<void> {
 }
 
 interface PlaybackState {
-  is_playing: boolean;
   progress_ms: number | null;
   item: { id: string; linked_from?: { id: string } } | null;
 }
@@ -99,34 +102,27 @@ async function getPlaybackState(): Promise<PlaybackState | null> {
   return res.status === 200 ? ((await res.json()) as PlaybackState) : null;
 }
 
-async function setPlaying(deviceId: string, playing: boolean): Promise<void> {
-  const res = await apiFetch(`/me/player/${playing ? 'play' : 'pause'}?device_id=${encodeURIComponent(deviceId)}`, {
-    method: 'PUT',
-  });
-  if (res.ok) return;
-  // Spotify antwortet mit 403, wenn der Song schon pausiert ist bzw. schon läuft – das ist kein Fehler.
-  if (res.status === 403 && (await getPlaybackState())?.is_playing === playing) return;
-  throw new Error(await readSpotifyError(res));
-}
-
-/** Pausiert und liefert die Position in ms (null, wenn Spotify sie nicht meldet). */
-export async function pausePlayback(deviceId: string): Promise<number | null> {
-  await setPlaying(deviceId, false);
-  const state = await getPlaybackState().catch(() => null);
-  return state?.progress_ms ?? null;
-}
+// Zwei lautlose Tracks (30 s und 3 min). Abwechselnd, damit es auch klappt, falls einer davon
+// einmal von Spotify verschwindet – nicht verfügbare Tracks überspringt Spotify.
+const SILENT_TRACKS = ['4KPym5ynDxNeAsgMqubgAt', '2xpG1WkuVLy86xUlUEuhiu'];
+const SILENCE_URIS = Array.from({ length: 20 }, () => SILENT_TRACKS.map((id) => `spotify:track:${id}`)).flat(); // ca. 70 min
 
 /**
- * Setzt an der pausierten Stelle fort. Hat Spotify die Wiedergabe inzwischen vergessen (längere
- * Pause), wird der Song an der gemerkten Position neu gestartet.
+ * "Pausiert", indem statt des Songs Stille läuft. Bei einer echten Pause legt das Handy Spotify
+ * nach wenigen Sekunden schlafen – dann ließe sich weder der Song fortsetzen noch die nächste
+ * Karte starten. Liefert die Position des Songs in ms (null, wenn Spotify sie nicht meldet).
  */
-export async function resumePlayback(deviceId: string, trackId: string, positionMs: number): Promise<void> {
+export async function pausePlayback(deviceId: string): Promise<number | null> {
+  const state = await getPlaybackState().catch(() => null);
   try {
-    await setPlaying(deviceId, true);
+    await startPlayback(deviceId, SILENCE_URIS, 0);
   } catch (e) {
     if ((e as Error).message === 'NOT_LOGGED_IN') throw e;
-    await playTrackAt(deviceId, trackId, positionMs);
+    // Stille nicht abspielbar: wenigstens normal pausieren.
+    const res = await apiFetch(`/me/player/pause?device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' });
+    if (!res.ok) throw new Error(await readSpotifyError(res));
   }
+  return state?.progress_ms ?? null;
 }
 
 /**
@@ -134,8 +130,14 @@ export async function resumePlayback(deviceId: string, trackId: string, position
  * beginnt bei 0:00. Deshalb direkt nach dem Start selbst zur Startzeit spulen (damit der
  * Anfang möglichst nicht zu hören ist) und ein paar Sekunden lang kontrollieren, ob die
  * Position wirklich angekommen ist – ein sehr früher Spulbefehl kann auch verloren gehen.
+ * `signal` bricht die Kontrolle ab, sobald pausiert wird.
  */
-export async function ensureStartPosition(deviceId: string, trackId: string, positionMs: number): Promise<void> {
+export async function ensureStartPosition(
+  deviceId: string,
+  trackId: string,
+  positionMs: number,
+  signal: AbortSignal,
+): Promise<void> {
   if (positionMs <= 0) return;
   const startedAt = Date.now();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -150,10 +152,11 @@ export async function ensureStartPosition(deviceId: string, trackId: string, pos
   let pause = 250;
   while (Date.now() - startedAt < 5000 && seeks < 5) {
     await sleep(pause);
+    if (signal.aborted) return;
     pause = 250;
-    const res = await apiFetch('/me/player');
-    if (res.status !== 200) continue;
-    const state = (await res.json()) as PlaybackState;
+    const state = await getPlaybackState();
+    if (signal.aborted) return;
+    if (!state) continue;
     const isThisSong = state.item?.id === trackId || state.item?.linked_from?.id === trackId;
     // In den ersten 2 s kann noch der vorherige Song gemeldet werden. Danach läuft sicher der neue,
     // auch wenn Spotify dafür eine andere Track-ID meldet.

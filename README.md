@@ -8,7 +8,7 @@ Karte scannen → der Song startet auf Spotify genau an der richtigen Sekunde, a
 - Pro Song ist eine Startzeit hinterlegt (z. B. `0:45`). Beim Scannen liest die App die Track-ID aus dem Link, schlägt die Startzeit nach und spielt den Song ab dort ab.
 - Abgespielt wird über den Spotify-Account, mit dem ihr in der App angemeldet seid (**Premium nötig**).
 - Auf der Startseite wählt man zwischen **Hochzeits-Edition** und **Family-Edition**. Jede hat ihr eigenes Passwort (`VITE_APP_PASSWORD` bzw. `VITE_FAMILY_PASSWORD`) und eigene Fotos; die Songs sind gleich.
-- Die **Family-Edition** hat zusätzlich einen **Pause-Button** beim laufenden Song (für die Bingo-Variante), damit man zum Pausieren nicht Spotify öffnen muss und dort den Song sieht.
+- Die **Family-Edition** hat zusätzlich einen **Pause-Button** beim laufenden Song (für die Bingo-Variante), damit man zum Pausieren nicht Spotify öffnen muss und dort den Song sieht. Beim Pausieren läuft in Spotify ein lautloser Track weiter – so bleibt das Handy verbunden und die nächste Karte lässt sich direkt scannen. Nach dem Spiel Spotify einfach pausieren oder schließen.
 - Die Passwortabfrage hält Unbeteiligte von der Seite fern.
 
 ## Am Hochzeitstag

@@ -7,7 +7,6 @@ import {
   getTrackInfo,
   pausePlayback,
   playTrackAt,
-  resumePlayback,
   type TrackInfo,
 } from '../lib/spotifyApi';
 import { formatSeconds } from '../lib/songUtils';
@@ -24,7 +23,7 @@ const OPEN_SPOTIFY_HINT =
   'Öffne kurz die Spotify-App auf diesem Handy (irgendeinen Song antippen und wieder pausieren), dann zurück und „Nochmal versuchen".';
 
 const NO_PAUSE_HINT =
-  'Tipp: Zwischen den Karten nicht in Spotify pausieren – einfach die nächste Karte scannen, dann wechselt der Song von selbst.';
+  'Tipp: Zwischen den Karten nicht in Spotify selbst pausieren – einfach die nächste Karte scannen, dann wechselt der Song von selbst.';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -47,6 +46,15 @@ export default function PlayPage() {
   const [pauseBusy, setPauseBusy] = useState(false);
   const [pauseError, setPauseError] = useState<string | null>(null);
   const pausedAtMs = useRef<number | null>(null);
+  const positionCheck = useRef<AbortController | null>(null);
+
+  const playFrom = useCallback(async (deviceId: string, id: string, positionMs: number) => {
+    await playTrackAt(deviceId, id, positionMs);
+    positionCheck.current?.abort();
+    positionCheck.current = new AbortController();
+    // Läuft im Hintergrund; ein Fehler hier soll die Wiedergabe nicht stören.
+    ensureStartPosition(deviceId, id, positionMs, positionCheck.current.signal).catch(() => {});
+  }, []);
 
   // Immer nur dieses Handy als Wiedergabegerät – nie einen anderen
   // Spotify-Lautsprecher (Echo Dot o.ä.).
@@ -72,11 +80,9 @@ export default function PlayPage() {
         }
 
         const playOn = async (deviceId: string) => {
-          await playTrackAt(deviceId, currentTrackId, startSeconds * 1000);
+          await playFrom(deviceId, currentTrackId, startSeconds * 1000);
           localStorage.setItem(LS_PHONE, deviceId);
           setStatus('playing');
-          // Läuft im Hintergrund; ein Fehler hier soll die Wiedergabe nicht stören.
-          ensureStartPosition(deviceId, currentTrackId, startSeconds * 1000).catch(() => {});
           getTrackInfo(currentTrackId).then(setTrackInfo).catch(() => {});
         };
 
@@ -108,7 +114,7 @@ export default function PlayPage() {
         setError(`${msg} ${OPEN_SPOTIFY_HINT}`);
       }
     },
-    [startSeconds],
+    [startSeconds, playFrom],
   );
 
   useEffect(() => {
@@ -128,8 +134,9 @@ export default function PlayPage() {
     setPauseError(null);
     try {
       if (paused) {
-        await resumePlayback(deviceId, currentTrackId, pausedAtMs.current ?? startSeconds * 1000);
+        await playFrom(deviceId, currentTrackId, Math.max(pausedAtMs.current ?? 0, startSeconds * 1000));
       } else {
+        positionCheck.current?.abort();
         pausedAtMs.current = await pausePlayback(deviceId);
       }
       setPaused(!paused);
