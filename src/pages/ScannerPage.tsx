@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { isLoggedIn, startLogin } from '../lib/spotifyAuth';
 import { parseSpotifyTrackId } from '../lib/songUtils';
+import { enableContinuousFocus, findCloseFocusCameraId } from '../lib/cameraFocus';
 import { useEdition } from '../lib/edition';
 import EditionPhotos from '../components/EditionPhotos';
 
@@ -11,6 +12,7 @@ export default function ScannerPage() {
   const { edition, leaveEdition } = useEdition();
   const [loggedIn] = useState(isLoggedIn());
   const [scanning, setScanning] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const qrRef = useRef<Html5Qrcode | null>(null);
   const handledRef = useRef(false);
@@ -23,19 +25,30 @@ export default function ScannerPage() {
 
   async function startScanning() {
     setError(null);
+    setStarting(true);
     handledRef.current = false;
     const qr = new Html5Qrcode(READER_ID);
     qrRef.current = qr;
-    try {
-      await qr.start(
-        { facingMode: 'environment' },
+    const startWith = (camera: string | MediaTrackConstraints) =>
+      qr.start(
+        camera,
         { fps: 10, qrbox: 250 },
         (decodedText) => handleScan(decodedText),
         undefined,
       );
+    try {
+      const closeFocusCameraId = await findCloseFocusCameraId();
+      if (closeFocusCameraId) {
+        await startWith(closeFocusCameraId).catch(() => startWith({ facingMode: 'environment' }));
+      } else {
+        await startWith({ facingMode: 'environment' });
+      }
       setScanning(true);
+      await enableContinuousFocus(qr);
     } catch {
       setError('Kamera konnte nicht gestartet werden. Bitte Kamera-Zugriff im Browser erlauben.');
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -88,7 +101,11 @@ export default function ScannerPage() {
         <h1>{edition.title}</h1>
         <p>Scanne den QR-Code auf der Karte.</p>
         <div id={READER_ID} className="qr-reader" />
-        {!scanning && <button onClick={startScanning}>Scanner starten</button>}
+        {!scanning && (
+          <button onClick={startScanning} disabled={starting}>
+            Scanner starten
+          </button>
+        )}
         {error && <p className="error">{error}</p>}
         <p className="admin-link">
           <a href="/admin">Song-Verwaltung (nur für Admins)</a>
