@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { isLoggedIn, startLogin } from '../lib/spotifyAuth';
 import { parseSpotifyTrackId } from '../lib/songUtils';
-import { enableContinuousFocus, findCloseFocusCameraId } from '../lib/cameraFocus';
+import { findCloseFocusCameraId, refocusAt, setUpFocus } from '../lib/cameraFocus';
 import { useEdition } from '../lib/edition';
 import EditionPhotos from '../components/EditionPhotos';
 
@@ -44,12 +44,22 @@ export default function ScannerPage() {
         await startWith({ facingMode: 'environment' });
       }
       setScanning(true);
-      await enableContinuousFocus(qr);
+      await setUpFocus(qr);
     } catch {
       setError('Kamera konnte nicht gestartet werden. Bitte Kamera-Zugriff im Browser erlauben.');
     } finally {
       setStarting(false);
     }
+  }
+
+  function handleCameraTap(event: MouseEvent<HTMLDivElement>) {
+    if (!scanning || !qrRef.current) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    refocusAt(
+      qrRef.current,
+      (event.clientX - box.left) / box.width,
+      (event.clientY - box.top) / box.height,
+    );
   }
 
   async function handleScan(decodedText: string) {
@@ -100,7 +110,7 @@ export default function ScannerPage() {
       <div className="centered-page">
         <h1>{edition.title}</h1>
         <p>Scanne den QR-Code auf der Karte.</p>
-        <div id={READER_ID} className="qr-reader" />
+        <div id={READER_ID} className="qr-reader" onClick={handleCameraTap} />
         {!scanning && (
           <button onClick={startScanning} disabled={starting}>
             Scanner starten
