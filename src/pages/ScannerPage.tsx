@@ -3,6 +3,14 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { isLoggedIn, startLogin } from '../lib/spotifyAuth';
 import { parseSpotifyTrackId } from '../lib/songUtils';
 import { findCloseFocusCameraId, refocusAt, setUpFocus } from '../lib/cameraFocus';
+import {
+  ANDROID_DEFAULT_CAMERA,
+  detectInFullResolution,
+  getAndroidCamera,
+  isAndroid,
+  refocusAndroid,
+  setUpAndroidFocus,
+} from '../lib/androidCamera';
 import { useEdition } from '../lib/edition';
 import EditionPhotos from '../components/EditionPhotos';
 
@@ -23,6 +31,20 @@ export default function ScannerPage() {
     };
   }, []);
 
+  async function startAndroidCamera(qr: Html5Qrcode) {
+    const startWith = (videoConstraints: MediaTrackConstraints) =>
+      qr.start(
+        { facingMode: 'environment' }, // wird von videoConstraints ersetzt
+        { fps: 10, qrbox: 250, videoConstraints },
+        (decodedText) => handleScan(decodedText),
+        undefined,
+      );
+    await startWith(await getAndroidCamera()).catch(() => startWith(ANDROID_DEFAULT_CAMERA));
+    setScanning(true);
+    await setUpAndroidFocus(qr);
+    detectInFullResolution(document.querySelector(`#${READER_ID} video`), handleScan);
+  }
+
   async function startScanning() {
     setError(null);
     setStarting(true);
@@ -37,6 +59,10 @@ export default function ScannerPage() {
         undefined,
       );
     try {
+      if (isAndroid) {
+        await startAndroidCamera(qr);
+        return;
+      }
       const closeFocusCameraId = await findCloseFocusCameraId();
       if (closeFocusCameraId) {
         await startWith(closeFocusCameraId).catch(() => startWith({ facingMode: 'environment' }));
@@ -55,7 +81,8 @@ export default function ScannerPage() {
   function handleCameraTap(event: MouseEvent<HTMLDivElement>) {
     if (!scanning || !qrRef.current) return;
     const box = event.currentTarget.getBoundingClientRect();
-    refocusAt(
+    const refocus = isAndroid ? refocusAndroid : refocusAt;
+    refocus(
       qrRef.current,
       (event.clientX - box.left) / box.width,
       (event.clientY - box.top) / box.height,
